@@ -84,11 +84,7 @@ main{flex:1;padding:16px 20px 32px}
     <div class="badge">⬆</div>
     <h3 id="uTitle">Update available</h3>
     <p id="uSub">Version 1.1.0 is ready. Update to get the latest question banks and fixes.</p>
-    <ul>
-      <li>New: Data Analytics Modules 3, 4 and 5</li>
-      <li>Faster loading on slow networks</li>
-      <li>Bug fixes</li>
-    </ul>
+    <ul id="uList"></ul>
     <div class="bar" id="bar"><i id="fill"></i></div>
     <div class="btns">
       <button class="btn p" id="upd">Update now</button>
@@ -99,6 +95,8 @@ main{flex:1;padding:16px 20px 32px}
 <div class="toast" id="toast"></div>
 
 <script>
+const REPO = 'stackwizard-x/jarvis';
+const DOCS_BASE = 'https://github.com/' + REPO + '/raw/main/docs/';
 /* ---- DATA: add new batches, colleges, semesters, subjects and files here ---- */
 const DATA = [{
   id:'r22', name:'R22 · JNTUH', note:'Admitted 2022, JNTUH regulation',
@@ -185,11 +183,12 @@ function toast(msg){
   clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('on'),2600);
 }
 function openDoc(f){
-  toast('Prototype: "'+f.f+'" will download once the backend is connected');
+  toast('Opening '+f.n+'…');
+  setTimeout(()=>{ window.location.href = DOCS_BASE + encodeURIComponent(f.f); }, 400);
 }
 
 /* ---- Update pop-up ---- */
-const CURRENT='1.0.0', LATEST='1.1.0';
+const CURRENT='1.0.1'; let LATEST=CURRENT, APK_URL='';
 function showUpdate(){
   $('uSub').textContent='Version '+LATEST+' is ready. Update to get the latest question banks and fixes.';
   $('bar').style.display='none'; $('fill').style.width='0';
@@ -209,7 +208,28 @@ $('upd').onclick = ()=>{
   },220);
 };
 render();
-setTimeout(showUpdate,1200);
+function newer(a,b){const x=a.split('.').map(Number),y=b.split('.').map(Number);
+  for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(q>p)return true;if(q<p)return false}return false}
+async function checkUpdate(manual){
+  try{
+    const r = await fetch('https://api.github.com/repos/'+REPO+'/releases/latest');
+    if(!r.ok) throw new Error('bad response');
+    const d = await r.json();
+    const v = (d.tag_name||'').replace(/^v/,'');
+    const apk = (d.assets||[]).find(a=>a.name.endsWith('.apk'));
+    if(v && apk && newer(CURRENT,v)){
+      LATEST = v; APK_URL = apk.browser_download_url;
+      const notes = (d.body||'').split('\n').map(s=>s.replace(/^\s*[-*]\s*/,'').trim()).filter(Boolean).slice(0,5);
+      const ul = $('uList'); ul.innerHTML='';
+      (notes.length?notes:['Bug fixes and improvements']).forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.appendChild(li);});
+      showUpdate();
+    } else if(manual){ toast("You're up to date (v"+CURRENT+")"); }
+  }catch(e){ if(manual) toast('Could not check for updates. Check your internet.'); }
+}
+$('ver').textContent = 'v'+CURRENT;
+$('ver').onclick = ()=>checkUpdate(true);
+$('upd').onclick = ()=>{ if(APK_URL){ window.location.href = APK_URL; } hideUpdate(); };
+checkUpdate(false);
 </script>
 </body>
 </html>
